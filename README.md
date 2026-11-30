@@ -42,7 +42,10 @@ mit **Zulassen** bestätigen, sonst erreicht das Handy den PC nicht.
 Danach gleicht die App **automatisch** ab: beim Start und beim Zurückkehren in die App (höchstens alle
 5 Minuten) holt sie neue Daten vom PC, ohne neuen Code. Dazu gehört auch der Bearbeitungsstand am PC
 (geprüfte Aufmaße, korrigierte Abschottungsarten, Freigabe und Versand der Archivprojekte); der PC legt
-ihn bei jeder Änderung in `TIVA-Stand.json` im Datenordner ab. Der PC (Büro) ist dabei maßgeblich. Ist der PC aus oder nicht im selben WLAN, zeigt
+ihn bei jeder Änderung in `TIVA-Stand.json` im Datenordner ab. Der PC (Büro) ist dabei maßgeblich.
+Projekte, die am PC selbst importiert oder angelegt wurden (z. B. LBS St. Peter), legt der PC samt Fotos
+und PDFs im Datenordner unter `projekte/` ab; das Handy übernimmt sie beim Abgleich. Am Handy erfasste
+Aufmaße bleiben dabei erhalten. Ist der PC aus oder nicht im selben WLAN, zeigt
 sie den gespeicherten Stand („PC nicht erreichbar“). Ein neuer Code ist nur nötig, wenn sich die
 PC-Adresse ändert oder der Archivschlüssel am PC neu angelegt wurde.
 

@@ -81,6 +81,50 @@ function start({ webDir, dataDir, desktop = true, host, wlanAdapter = "WLAN", on
   const standFile = path.join(dataDir, "TIVA-Stand.json");
   let stand = desktop && fs.existsSync(standFile) ? fs.readFileSync(standFile) : null;
   const standLimit = 2_000_000;
+  // Eigene Projekte des PCs (nicht im WLAN-Archiv, z. B. LBS St. Peter) samt Fotos und PDFs.
+  // projekte/<sig>.json je Projekt, projekte/index.json: { Projektkürzel: sig }.
+  const projectDir = path.join(dataDir, "projekte");
+  const projectIndexFile = path.join(projectDir, "index.json");
+  const projectLimit = 400_000_000;
+  let projectIndex = {};
+  if (desktop) {
+    try {
+      projectIndex = JSON.parse(fs.readFileSync(projectIndexFile, "utf8"));
+    } catch {
+      projectIndex = {};
+    }
+  }
+  function saveProjectIndex() {
+    fs.mkdirSync(projectDir, { recursive: true });
+    fs.writeFileSync(projectIndexFile, JSON.stringify(projectIndex));
+    const used = new Set(Object.values(projectIndex).map(sig => sig + ".json"));
+    for (const file of fs.readdirSync(projectDir)) {
+      if (file !== "index.json" && !used.has(file)) fs.rmSync(path.join(projectDir, file), { force: true });
+    }
+  }
+  function readBody(request, response, limit, done) {
+    const chunks = [];
+    let size = 0;
+    request.on("data", chunk => {
+      size += chunk.length;
+      if (size > limit) {
+        if (!response.headersSent) response.writeHead(413, { "Cache-Control": "no-store" }).end();
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      if (size > limit) return;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } catch {
+        parsed = null;
+      }
+      done(parsed, Buffer.concat(chunks));
+    });
+  }
   let pairing;
   const servers = new Set();
 
@@ -183,8 +227,67 @@ function start({ webDir, dataDir, desktop = true, host, wlanAdapter = "WLAN", on
         });
         return;
       }
+      const fromPcApp = desktop && address === "127.0.0.1" && request.headers.host === `127.0.0.1:${port}`;
+      if (route === "/wlan-projekt" || route === "/wlan-projekte-liste") {
+        // Nur die Desktop-App am PC selbst legt Projekte ab.
+        if (!fromPcApp || request.method !== "POST" || request.headers.origin !== `http://127.0.0.1:${port}`) {
+          response.writeHead(404, { "Cache-Control": "no-store" }).end();
+          return;
+        }
+        if (route === "/wlan-projekte-liste") {
+          readBody(request, response, 1_000_000, parsed => {
+            if (!Array.isArray(parsed?.codes) || !parsed.codes.every(code => typeof code === "string")) {
+              response.writeHead(400, { "Cache-Control": "no-store" }).end();
+              return;
+            }
+            const keep = new Set(parsed.codes.map(code => code.toLowerCase()));
+            for (const code of Object.keys(projectIndex)) if (!keep.has(code.toLowerCase())) delete projectIndex[code];
+            saveProjectIndex();
+            response.writeHead(204, { "Cache-Control": "no-store" }).end();
+          });
+          return;
+        }
+        const sig = new URL(request.url, "http://local").searchParams.get("sig") ?? "";
+        readBody(request, response, projectLimit, (parsed, raw) => {
+          const code = parsed?.project?.code;
+          if (!/^[a-f0-9]{40}$/.test(sig) || parsed?.format !== "tiva-projekt-v1" || typeof code !== "string" || !code.trim()) {
+            response.writeHead(400, { "Cache-Control": "no-store" }).end();
+            return;
+          }
+          fs.mkdirSync(projectDir, { recursive: true });
+          fs.writeFileSync(path.join(projectDir, sig + ".json"), raw);
+          for (const known of Object.keys(projectIndex)) if (known.toLowerCase() === code.toLowerCase()) delete projectIndex[known];
+          projectIndex[code] = sig;
+          saveProjectIndex();
+          response.writeHead(204, { "Cache-Control": "no-store" }).end();
+        });
+        return;
+      }
       if (request.method !== "GET" && request.method !== "HEAD") {
         response.writeHead(405, { Allow: "GET, HEAD" }).end();
+        return;
+      }
+      if (route === "/wlan-projekte.json" || /^\/wlan-projekt\/[a-f0-9]{40}\.json$/.test(route)) {
+        const index = route === "/wlan-projekte.json";
+        // Die Liste darf auch die Desktop-App selbst lesen (sie vergleicht damit, was schon abgelegt ist).
+        const authorized = (index && fromPcApp) || (archive && request.headers.host === `${address}:${port}` &&
+          authorizeArchive(request.headers.authorization));
+        const file = index ? null : path.join(projectDir, route.slice("/wlan-projekt/".length));
+        if (!authorized || (!index && (!Object.values(projectIndex).includes(path.basename(file, ".json")) || !fs.existsSync(file)))) {
+          response.writeHead(404, { "Cache-Control": "no-store" }).end();
+          return;
+        }
+        const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+        if (index) {
+          response.writeHead(200, headers).end(request.method === "HEAD" ? undefined : JSON.stringify({ format: "tiva-projekte-v1", projects: projectIndex }));
+          return;
+        }
+        response.writeHead(200, { ...headers, "Content-Length": fs.statSync(file).size });
+        if (request.method === "HEAD") {
+          response.end();
+          return;
+        }
+        fs.createReadStream(file).on("error", () => response.destroy()).pipe(response);
         return;
       }
       if (route === "/wlan-test") {

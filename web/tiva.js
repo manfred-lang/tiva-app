@@ -92,6 +92,7 @@ function save(next, message) {
   render();
   announce(message);
   publishStand();
+  publishProjects();
   return true;
 }
 
@@ -657,8 +658,156 @@ function stageArchive(next, files, archive) {
 
 async function writeArchiveFiles(files) {
   return archiveFiles("readwrite", store => {
-    for (const [key, file] of files) store.add(file, key);
+    for (const [key, file] of files) store.put(file, key);
   });
+}
+
+// --- Eigene PC-Projekte (z. B. LBS St. Peter) fürs Handy: PC legt sie ab, das Handy übernimmt sie. ---
+const pcProjectsKey = "tiva-pc-projects";
+const projectFileKeys = (entries, documents) => [
+  ...entries.map(entry => entry.photoKey),
+  ...documents.flatMap(doc => [doc.reference?.fileKey, doc.standardReference?.fileKey, doc.pdfReference?.fileKey])
+].filter(Boolean);
+const isOwnPcProject = project => !reopenedProjectCodes.has(String(project.code).toUpperCase());
+
+async function sha1Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+async function readArchiveFiles(keys) {
+  const found = new Map();
+  if (!keys.length) return found;
+  await archiveFiles("readonly", store => {
+    for (const key of keys) {
+      const request = store.get(key);
+      request.onsuccess = () => { if (request.result) found.set(key, request.result); };
+    }
+  });
+  return found;
+}
+
+let projectPush = null;
+let projectPushAgain = false;
+function publishProjects() {
+  if (!desktopPage) return;
+  if (projectPush) {
+    projectPushAgain = true;
+    return;
+  }
+  projectPush = (async () => {
+    try {
+      const response = await fetch("/wlan-projekte.json", { cache: "no-store", redirect: "error" });
+      if (!response.ok) return;
+      const published = (await response.json()).projects ?? {};
+      const source = data;
+      const own = source.projects.filter(isOwnPcProject);
+      for (const project of own) {
+        const entries = source.entries.filter(entry => entry.projectId === project.id);
+        const documents = source.documents.filter(doc => doc.projectId === project.id);
+        const sig = await sha1Hex(JSON.stringify({ project, entries, documents }));
+        if (published[project.code] === sig) continue;
+        const blobs = await readArchiveFiles(projectFileKeys(entries, documents));
+        const files = {};
+        for (const [key, blob] of blobs) files[key] = { type: blob.type || "application/octet-stream", base64: await blobToBase64(blob) };
+        await fetch("/wlan-projekt?sig=" + sig, {
+          method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", redirect: "error",
+          body: JSON.stringify({ format: "tiva-projekt-v1", project, entries, documents, files })
+        });
+      }
+      await fetch("/wlan-projekte-liste", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", redirect: "error",
+        body: JSON.stringify({ codes: own.map(project => project.code) })
+      });
+    } catch {
+      // Ohne WLAN-Dienst gibt es nichts abzulegen; der nächste Speichervorgang versucht es erneut.
+    } finally {
+      projectPush = null;
+      if (projectPushAgain) {
+        projectPushAgain = false;
+        publishProjects();
+      }
+    }
+  })();
+}
+
+async function fetchFromPc(route, token) {
+  try {
+    const response = await fetch(wlanBase + route, {
+      headers: { Authorization: (/^[0-9]{8}$/.test(token) ? "Pairing " : "Bearer ") + token },
+      cache: "no-store",
+      redirect: "error",
+      ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(120000) } : {})
+    });
+    return response.status === 200 ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// Übernimmt geänderte PC-Projekte in `next`; neue Dateien kommen in `files`, alte in `superseded`.
+// Ergebnis: neue Zuordnung Projektkürzel → Stand, oder null, wenn sich nichts geändert hat.
+async function applyPcProjects(next, files, superseded, token) {
+  const index = await fetchFromPc("/wlan-projekte.json", token);
+  if (index?.format !== "tiva-projekte-v1" || typeof index.projects !== "object" || !index.projects) return null;
+  let known;
+  try {
+    known = JSON.parse(localStorage.getItem(pcProjectsKey)) ?? {};
+  } catch {
+    known = {};
+  }
+  const result = { ...known };
+  let changed = false;
+  const findProject = code => next.projects.find(project => project.code.toLowerCase() === code.toLowerCase());
+  const removeCopy = project => {
+    const oldEntries = next.entries.filter(entry => entry.projectId === project.id && entry.pcCopy);
+    const oldDocuments = next.documents.filter(doc => doc.projectId === project.id);
+    for (const key of projectFileKeys(oldEntries, oldDocuments)) superseded.set(key, null);
+    next.entries = next.entries.filter(entry => !(entry.projectId === project.id && entry.pcCopy));
+    next.documents = next.documents.filter(doc => doc.projectId !== project.id);
+    next.projects = next.projects.filter(item => item !== project);
+    return next.entries.filter(entry => entry.projectId === project.id); // am Handy erfasste Aufmaße bleiben
+  };
+  for (const [code, sig] of Object.entries(index.projects)) {
+    if (typeof code !== "string" || !/^[a-f0-9]{40}$/.test(sig ?? "")) continue;
+    const existing = findProject(code);
+    if (known[code] === sig && existing) continue;
+    const bundle = await fetchFromPc("/wlan-projekt/" + sig + ".json", token);
+    if (bundle?.format !== "tiva-projekt-v1" || bundle.project?.code?.toLowerCase() !== code.toLowerCase() ||
+        typeof bundle.project.id !== "string" || !Array.isArray(bundle.entries) || !Array.isArray(bundle.documents)) continue;
+    const present = new Set(projectFileKeys(next.entries, next.documents));
+    const localEntries = existing ? removeCopy(existing) : [];
+    const project = bundle.project;
+    next.projects.unshift(project);
+    for (const entry of bundle.entries) next.entries.push({ ...entry, projectId: project.id, pcCopy: true });
+    for (const entry of localEntries) entry.projectId = project.id;
+    for (const doc of bundle.documents) next.documents.push({ ...doc, projectId: project.id });
+    for (const key of projectFileKeys(bundle.entries, bundle.documents)) {
+      superseded.delete(key);
+      const file = bundle.files?.[key];
+      if (!present.has(key) && file && typeof file.base64 === "string") files.set(key, archiveBlob(file.base64, file.type || "application/octet-stream"));
+    }
+    result[code] = sig;
+    changed = true;
+  }
+  for (const code of Object.keys(known)) {
+    if (code in index.projects) continue;
+    const existing = findProject(code);
+    if (existing) {
+      const orphans = new Set(removeCopy(existing));
+      next.entries = next.entries.filter(entry => !orphans.has(entry));
+    }
+    delete result[code];
+    changed = true;
+  }
+  return changed ? result : null;
 }
 
 async function importArchive(form, file) {
@@ -770,9 +919,14 @@ async function loadWlanArchive(token, { restoreMissing = false, silent = false }
         delete doc.projectSnapshot;
       }
     }
+    let pcProjects = null;
     if (!restoreMissing) {
-      // Bearbeitungsstand vom PC übernehmen (z. B. bereits geprüfte Aufmaße).
       const standToken = deviceToken && /^[a-f0-9]{48}$/.test(deviceToken) ? deviceToken : token;
+      // Eigene Projekte des PCs (z. B. LBS St. Peter) samt Fotos und PDFs übernehmen.
+      if (!silent) progress.textContent = "Projekte vom PC werden übernommen …";
+      pcProjects = await applyPcProjects(next, files, superseded, standToken);
+      if (pcProjects) changed = true;
+      // Bearbeitungsstand vom PC übernehmen (z. B. bereits geprüfte Aufmaße).
       if (applyStand(next, await fetchStand(standToken))) changed = true;
       if (!dialogActive()) return;
     }
@@ -789,10 +943,11 @@ async function loadWlanArchive(token, { restoreMissing = false, silent = false }
       await removeArchiveFiles(files);
       throw new Error("Die Projekte wurden in einem anderen Tab geändert. Lade TIVA neu und versuche es erneut.");
     }
-    if (!save(next, silent ? "Neue Daten vom PC übernommen." : "BVAEB Graz, Steyrergasse 116 und SeneCura Lurnfeld sind verfügbar.")) {
+    if (!save(next, silent ? "Neue Daten vom PC übernommen." : "Die Projekte vom PC sind verfügbar.")) {
       await removeArchiveFiles(files);
       throw new Error("Der Browser hat die Projekte nicht gespeichert. Öffne den WLAN-Link erneut.");
     }
+    if (pcProjects) localStorage.setItem(pcProjectsKey, JSON.stringify(pcProjects));
     history.replaceState(null, "", "/");
     if (superseded.size) await removeArchiveFiles(superseded);
   } catch (error) {
@@ -1353,8 +1508,9 @@ if (wlanArchiveToken && /^[a-f0-9]{48}$/.test(wlanArchiveToken)) {
 } else if (desktopPage && !data.projects.length) {
   restoreDesktopArchive();
 }
-// PC: aktuellen Stand gleich beim Start fürs Handy bereitstellen.
+// PC: aktuellen Stand und eigene Projekte gleich beim Start fürs Handy bereitstellen.
 publishStand();
+publishProjects();
 
 // Handy-App: beim Start und beim Zurückkehren in die App automatisch mit dem PC abgleichen.
 let lastPcSync = 0;
