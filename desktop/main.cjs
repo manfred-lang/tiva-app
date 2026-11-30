@@ -136,6 +136,23 @@ function createWindow() {
       if (/^https?:/.test(url)) shell.openExternal(url);
     }
   });
+  // PDFs aus TIVA nicht per Speichern-Fenster, sondern direkt im PDF-Programm öffnen.
+  // Eine Kopie bleibt in Dokumente\TIVA.
+  win.webContents.session.on("will-download", (_event, item) => {
+    const name = item.getFilename() || "Dokument.pdf";
+    if (item.getMimeType() !== "application/pdf" && !/\.pdf$/i.test(name)) return;
+    const folder = path.join(app.getPath("documents"), "TIVA");
+    fs.mkdirSync(folder, { recursive: true });
+    const safeName = name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/\.pdf$/i, "") || "Dokument";
+    let target = path.join(folder, safeName + ".pdf");
+    for (let number = 2; fs.existsSync(target); number++) target = path.join(folder, `${safeName} (${number}).pdf`);
+    item.setSavePath(target);
+    item.once("done", async (_doneEvent, state) => {
+      if (state !== "completed") return;
+      const error = await shell.openPath(target);
+      if (error) shell.showItemInFolder(target);
+    });
+  });
   win.on("page-title-updated", event => event.preventDefault());
   win.loadURL(appUrl);
   updateTitle(service.wlanAddress());
