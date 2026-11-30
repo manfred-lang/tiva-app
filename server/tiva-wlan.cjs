@@ -36,6 +36,7 @@ const assets = new Map([
   ["/tiva-aufmass-import.js", ["tiva-aufmass-import.js", "text/javascript; charset=utf-8"]],
   ["/tiva-report.js", ["tiva-report.js", "text/javascript; charset=utf-8"]],
   ["/tiva-report-logo.png", ["tiva-report-logo.png", "image/png"]],
+  ["/tiva-report-stempel.jpg", ["tiva-report-stempel.jpg", "image/jpeg"]],
   ["/tiva-report-pdf-lib.min.js", ["tiva-report-pdf-lib.min.js", "text/javascript; charset=utf-8"]],
   ["/vendor/sheetjs-0.20.3.min.js", ["vendor/sheetjs-0.20.3.min.js", "text/javascript; charset=utf-8"]],
   ["/vendor/fflate-0.8.3.min.js", ["vendor/fflate-0.8.3.min.js", "text/javascript; charset=utf-8"]],

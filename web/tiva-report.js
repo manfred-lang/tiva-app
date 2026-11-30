@@ -80,6 +80,7 @@ const makeExecutionReport = (() => {
     const charcoal = rgb(0.204, 0.227, 0.251);
     const grid = rgb(0.79, 0.79, 0.8);
     const white = rgb(1, 1, 1);
+    const accent = rgb(0.753, 0, 0); // Linie unter dem Titel (Word-Vorlage: #C00000)
     const entries = [...positions].sort((left, right) => numberOf(left.entry) - numberOf(right.entry));
     const measurementWidths = [37, 76, 32, 22, 62, 34, 42, ...Array(10).fill(16.5), width - 85 - 470];
     const { batches, pages } = measurementRows(entries, regular, measurementWidths);
@@ -162,18 +163,22 @@ const makeExecutionReport = (() => {
     const logoResponse = await fetch("tiva-report-logo.png", { redirect: "error" });
     if (!logoResponse.ok) throw new Error("Das Logo der PDF-Vorlage konnte nicht geladen werden.");
     const logo = await pdf.embedPng(await logoResponse.arrayBuffer());
+    const stampResponse = await fetch("tiva-report-stempel.jpg", { redirect: "error" });
+    if (!stampResponse.ok) throw new Error("Der Firmenstempel der PDF-Vorlage konnte nicht geladen werden.");
+    const stamp = await pdf.embedJpg(await stampResponse.arrayBuffer());
 
+    // Deckblatt nach Word-Vorlage (Ausfuehrungsdokumentation_Vorlage_neu.docx): Titel höher, rote Linie, kleineres Logo.
     newPage(1);
-    line(title, margin, 75, { size: 16 });
-    page.drawLine({ start: { x: margin, y: height - 85 }, end: { x: width - margin, y: height - 85 },
-      color: rgb(0.27, 0.45, 0.77), thickness: 0.55 });
-    picture(logo, 105, 122, 99);
-    let end = paragraph(project.name, 228, { size: 12 });
-    end = paragraph([project.place, customer && "Kunde: " + customer].filter(Boolean).join("\n"), end + 6, { leading: 19 });
-    end = paragraph(workType, Math.max(310, end + 14));
+    line(title, margin, 55, { size: 16 });
+    page.drawLine({ start: { x: margin, y: height - 65 }, end: { x: width - margin, y: height - 65 },
+      color: accent, thickness: 0.75 });
+    picture(logo, 85, 92.4, 73.7);
+    let end = paragraph(project.name, 183, { size: 10 });
+    end = paragraph([project.place, customer && "Kunde: " + customer].filter(Boolean).join("\n"), end + 6, { leading: 18 });
+    end = paragraph(workType, end + 14);
     end = table([["Projektangabe", "Wert"], ...available([["Dokumentationsdatum", date], ["Verfasser", author],
       ["Ausführendes Unternehmen", company], ["Dokumentumfang", entries.length + " Fotopositionen · " + pieces + " Stück laut Aufmaß"]])],
-    Math.max(362, end + 20), [148, contentWidth - 148]);
+    end + 20, [148, contentWidth - 148]);
     paragraph("Ausführungsdokumentation zum baulichen Brandschutz mit Projekt- und Produktangaben, Aufmaß und Fotodokumentation.", end + 28);
     line(company + " · www.mthurner.at", margin, height - 22, { size: 8 });
 
@@ -187,7 +192,8 @@ const makeExecutionReport = (() => {
       ["Datum der Aufmaßblätter", meta["Aufmaßdatum"]]
     ])], end + 8, [153, contentWidth - 153]);
     end = subheading("Ausführendes Unternehmen", end + 17);
-    end = paragraph(company + "\nPirolgasse 14 · A-8076 Vasoldsberg\nTel. 0664-3950181 · www.mthurner.at · office@mthurner.at\nFN 195307t · Handelsgericht Graz · ATU 49749107", end + 3);
+    end = paragraph(company + "\nA-8076 Vasoldsberg, Pirolgasse 14", end + 3);
+    end = paragraph("Tel. 0664-3950181 · www.mthurner.at · office@mthurner.at\nFN 195307t · Handelsgericht Graz · ATU 49749107", end + 6);
     end = subheading("Inhaltsübersicht", end + 14);
     table([["Inhalt", "Seite"], ["Systemnachweis und Produktangaben", "3"], ["Einbaubestätigung", "4"],
       ["Aufmaß", pageRange(5, photoStart - 1)],
@@ -223,7 +229,10 @@ const makeExecutionReport = (() => {
     end = table([["Angabe", "Wert"], ...available([["Produkt", system], ["Klassifizierung", classification], ["ETA", eta],
       ["Bauvorhaben", [project.name, objectAddress].filter(Boolean).join("\n")],
       ["Kunde", [customer, meta["Kundenadresse"]].filter(Boolean).join("\n")]])], end + 11, [128, contentWidth - 128]);
-    paragraph("Mit freundlichen Grüßen\n" + company, end + 28, { x: margin + 240, limit: contentWidth - 240 });
+    // Gruß mit Firmenstempel und Unterschrift statt des Firmennamens.
+    const greetingEnd = paragraph("Mit freundlichen Grüßen", end + 28, { x: margin + 234, limit: contentWidth - 234 });
+    const stampSize = stamp.scaleToFit(143.2, 89.6);
+    page.drawImage(stamp, { ...stampSize, x: margin + 248.3, y: height - (greetingEnd + 2.9) - stampSize.height });
 
     for (const [index, rows] of batches.entries()) {
       const left = 42.5;
