@@ -9,8 +9,10 @@
     "open": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor-community/file-opener": "^8.0.1",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/ios": "^8.6.3"
   },
   "devDependencies": {

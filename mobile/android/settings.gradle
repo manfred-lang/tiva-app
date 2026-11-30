@@ -1,3 +1,8 @@
+// Capacitor-Plugins (z. B. Filesystem) verlangen ein JDK 21; fehlt es, lädt Gradle es automatisch.
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 include ':app'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')

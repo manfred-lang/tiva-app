@@ -1291,12 +1291,36 @@ document.addEventListener("click", event => {
   if (action === "print") window.print();
 });
 
+// Handy-App: Die WebView kann keine Downloads. Die PDF wird im App-Cache abgelegt und im
+// PDF-Betrachter des Handys geöffnet (iPhone: Vorschau mit Teilen/Sichern, Android: PDF-App).
+let nativePlugins;
+async function openPdfNative(file, name) {
+  nativePlugins ??= {
+    Filesystem: Capacitor.registerPlugin("Filesystem"),
+    FileOpener: Capacitor.registerPlugin("FileOpener")
+  };
+  const { Filesystem, FileOpener } = nativePlugins;
+  const base64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  const fileName = (String(name || "Dokument").replace(/[^\p{L}\p{N} ._-]+/gu, "_").replace(/\.pdf$/i, "") || "Dokument") + ".pdf";
+  const { uri } = await Filesystem.writeFile({ path: "pdf/" + fileName, data: base64, directory: "CACHE", recursive: true });
+  await FileOpener.open({ filePath: uri, contentType: "application/pdf", openWithDefault: true });
+}
+
 async function downloadArchivePdf(reference) {
   try {
     const file = reference.fileKey
       ? await archiveFiles("readonly", store => store.get(reference.fileKey))
       : archiveBlob(reference.base64, "application/pdf");
     if (!file) throw new Error("PDF fehlt");
+    if (nativeApp) {
+      await openPdfNative(file, reference.name);
+      return;
+    }
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
