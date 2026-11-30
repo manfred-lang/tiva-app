@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>TIVA · Leitstand</title>
+  <meta name="theme-color" content="#0e0e10">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="leitstand.css">
+  <script defer src="leitstand.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <!-- die TIVA-Flamme aus dem Logo: zweifarbiger Tropfen mit Aussparung -->
+      <symbol id="flamme" viewBox="0 0 100 140">
+        <path d="M50 0 L50 140 L22 140 C6 120 2 100 12 80 Z M50 70 L50 140 L42 140 C30 124 32 108 38 96 Z" fill="oklch(58% 0.22 29)" fill-rule="evenodd"/>
+        <path d="M50 0 L88 80 C98 100 94 120 78 140 L50 140 Z M50 70 L62 96 C68 108 70 124 58 140 L50 140 Z" fill="oklch(48% 0.18 27)" fill-rule="evenodd"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="shell">
+    <header class="head">
+      <a class="brand" href="index.html" aria-label="TIVA Arbeitsbereich öffnen">
+        <span class="brand-mark"><svg viewBox="0 0 100 140"><use href="#flamme"/></svg></span>
+        <span class="brand-text"><strong>TIVA</strong><small>Leitstand</small></span>
+      </a>
+      <div class="clock"><small id="datum">–</small><strong id="uhrzeit" class="num">–</strong></div>
+      <nav class="tabs" aria-label="Bereiche">
+        <a class="tab" href="leitstand.html" aria-current="page"><span aria-hidden="true">◈</span>Leitstand</a>
+        <a class="tab" href="index.html"><span aria-hidden="true">▤</span>Projekte</a>
+        <a class="tab" href="index.html"><span aria-hidden="true">⊞</span>Prüfung</a>
+        <a class="tab" href="index.html"><span aria-hidden="true">▧</span>Ausgabe</a>
+      </nav>
+      <div class="sys-status" id="sys-status">
+        <span class="dot"></span>
+        <span><small>Systemstatus</small><strong id="sys-status-text">Bereit</strong></span>
+      </div>
+      <div class="user">
+        <span><small>Ansicht</small><strong>Büro</strong></span>
+        <span class="avatar" aria-hidden="true">MT</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Spalte 1 -->
+      <div class="col">
+        <section class="panel" aria-labelledby="t-overview">
+          <h2 class="ph" id="t-overview"><span class="ico">◎</span>Übersicht</h2>
+          <div class="overview">
+            <dl class="meters" id="meters"></dl>
+            <div class="ring" id="ring" style="--p:0">
+              <small>Geprüft</small>
+              <strong class="num" id="ring-value">0 %</strong>
+              <span id="ring-label">–</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="t-devices">
+          <h2 class="ph" id="t-devices"><span class="ico">⌂</span>Verbundene Geräte<span class="ph-aside" id="devices-count"></span></h2>
+          <ul class="rows" id="devices"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="t-plan">
+          <h2 class="ph" id="t-plan"><span class="ico">▦</span>Termine<a class="ph-link" href="index.html">Projekte ›</a></h2>
+          <ul class="links" id="plan"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="t-alerts">
+          <h2 class="ph" id="t-alerts"><span class="ico">△</span>Hinweise<a class="ph-link" href="index.html">Alle ›</a></h2>
+          <ul class="alerts" id="alerts"></ul>
+        </section>
+      </div>
+
+      <!-- Spalte 2: Kern -->
+      <div class="col col-core">
+        <section class="panel core" aria-labelledby="t-project">
+          <div class="core-info">
+            <p class="eyebrow" id="project-code">–</p>
+            <h1 id="t-project">–</h1>
+            <p class="core-sub" id="project-place">–</p>
+            <dl class="diag" id="diag"></dl>
+          </div>
+          <div class="orb-wrap" aria-hidden="true">
+            <div class="orb">
+              <span class="orbit o1"></span><span class="orbit o2"></span><span class="orbit o3"></span>
+              <svg class="orb-grid" viewBox="0 0 200 200">
+                <circle cx="100" cy="100" r="92"/><ellipse cx="100" cy="100" rx="92" ry="34"/><ellipse cx="100" cy="100" rx="92" ry="66"/>
+                <ellipse cx="100" cy="100" rx="34" ry="92"/><ellipse cx="100" cy="100" rx="66" ry="92"/><line x1="8" y1="100" x2="192" y2="100"/><line x1="100" y1="8" x2="100" y2="192"/>
+              </svg>
+              <div class="orb-core">
+                <svg class="orb-flame" viewBox="0 0 100 140"><use href="#flamme"/></svg>
+                <strong>T I V A</strong>
+                <small>Kern · v1.0</small>
+              </div>
+            </div>
+            <div class="pedestal"><span></span><span></span><span></span></div>
+          </div>
+          <div class="core-foot">
+            <span>Status</span><strong id="core-status">–</strong>
+            <svg class="spark" id="spark" viewBox="0 0 160 24" preserveAspectRatio="none"></svg>
+          </div>
+        </section>
+
+        <section class="panel assistant" aria-labelledby="t-assist">
+          <div class="assist-mark"><svg viewBox="0 0 100 140"><use href="#flamme"/></svg></div>
+          <div class="assist-main">
+            <h2 id="t-assist">TIVA Assistent</h2>
+            <p class="pill" id="assist-state">Bereit</p>
+            <p class="muted small" id="assist-hint">Sag „Hey TIVA“ oder tippe auf das Mikrofon.</p>
+          </div>
+          <ol class="phases" id="phases">
+            <li data-phase="hoeren"><span>◉</span>Hören</li>
+            <li data-phase="denken"><span>◌</span>Denken</li>
+            <li data-phase="planen"><span>▤</span>Planen</li>
+            <li data-phase="ausfuehren"><span>⚙</span>Ausführen</li>
+          </ol>
+        </section>
+      </div>
+
+      <!-- Spalte 3 -->
+      <div class="col">
+        <section class="panel" aria-labelledby="t-tasks">
+          <h2 class="ph" id="t-tasks"><span class="ico">☑</span>Was steht an?<span class="ph-aside num" id="tasks-count"></span></h2>
+          <ul class="tasks" id="tasks"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="t-ops">
+          <h2 class="ph" id="t-ops"><span class="ico">∿</span>Offene Projekte<span class="ph-aside num" id="ops-count"></span></h2>
+          <ul class="projects" id="projects"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="t-needs">
+          <h2 class="ph" id="t-needs"><span class="ico">◉</span>Braucht dich<span class="count-badge num" id="needs-count">0</span></h2>
+          <ul class="rows" id="needs"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="t-activity">
+          <h2 class="ph" id="t-activity"><span class="ico">◷</span>Letzte Aktivität</h2>
+          <ul class="activity" id="activity"></ul>
+        </section>
+      </div>
+
+      <!-- Spalte 4 -->
+      <div class="col">
+        <section class="panel" aria-labelledby="t-quick">
+          <h2 class="ph" id="t-quick"><span class="ico">⚡</span>Schnellaktionen</h2>
+          <div class="quick">
+            <button type="button" class="qa" data-cmd="sprechen"><span>🎙︎</span>Sprachbefehl</button>
+            <a class="qa" href="index.html"><span>+</span>Aufmaß erfassen</a>
+            <a class="qa" href="index.html"><span>⊞</span>Aufmaß prüfen</a>
+            <a class="qa" href="index.html"><span>▧</span>Bericht erstellen</a>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="t-docs">
+          <h2 class="ph" id="t-docs"><span class="ico">▧</span>Dokumente<span class="ph-aside num" id="docs-count"></span></h2>
+          <ul class="docs" id="docs"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="t-voice">
+          <h2 class="ph" id="t-voice"><span class="ico">〰</span>Sprachbefehle<span class="ph-aside">Heute</span></h2>
+          <div class="wave" aria-hidden="true" id="wave"></div>
+          <ul class="voice-list" id="voice-list"></ul>
+        </section>
+
+        <section class="panel safety" aria-labelledby="t-safety">
+          <h2 class="ph" id="t-safety"><span class="ico">⛨</span>Sicherung</h2>
+          <button type="button" class="big danger" data-cmd="stopp"><span>⏻</span>Assistent stoppen</button>
+          <a class="big" href="index.html"><span>✋</span>Selbst übernehmen</a>
+          <button type="button" class="big danger" data-cmd="handy"><span>📱︎</span>Handy verbinden</button>
+        </section>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="foot-info">
+        <span><small>TIVA</small><strong>v1.0.0</strong></span>
+        <span><small>Gewerk</small><strong>Baulicher Brandschutz</strong></span>
+        <span><small>WLAN-Dienst</small><strong id="wlan">–</strong></span>
+      </div>
+      <button type="button" class="talk" id="talk" aria-pressed="false">
+        <span class="talk-wave" aria-hidden="true"></span>
+        <span class="talk-label"><strong>🎙︎ Mit TIVA sprechen</strong><small id="talk-sub">Zum Sprechen tippen</small></span>
+        <span class="talk-wave" aria-hidden="true"></span>
+      </button>
+      <div class="foot-tools">
+        <label class="switch"><input type="checkbox" id="auto" checked><span></span>Sprachausgabe</label>
+        <span class="data-source" id="data-source">–</span>
+      </div>
+    </footer>
+  </div>
+  <div id="notice" role="status" aria-live="polite"></div>
+</body>
+</html>

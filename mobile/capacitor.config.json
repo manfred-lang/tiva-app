@@ -1,0 +1,13 @@
+{
+  "appId": "at.tiva.app",
+  "appName": "TIVA",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "tiva-mobile",
+  "version": "1.0.0",
+  "description": "TIVA Arbeitsbereich – Android-App",
+  "private": true,
+  "scripts": {
+    "sync": "node ../scripts/sync-web.cjs mobile && npx cap sync android",
+    "build": "npm run sync && cd android && gradlew.bat assembleDebug",
+    "open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3"
+  }
+}

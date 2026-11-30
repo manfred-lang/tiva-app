@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TIVA</string>
+    <string name="title_activity_main">TIVA</string>
+    <string name="package_name">at.tiva.app</string>
+    <string name="custom_url_scheme">at.tiva.app</string>
+</resources>

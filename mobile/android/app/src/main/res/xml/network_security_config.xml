@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TIVA holt das Projektarchiv per HTTP vom PC im lokalen WLAN (http://<PC-IP>:4178).
+     Android erlaubt keine IP-Bereiche in domain-config, daher Klartext-HTTP generell erlaubt;
+     die App spricht ausschließlich private Adressen an (siehe pcBaseUrl in tiva.js). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

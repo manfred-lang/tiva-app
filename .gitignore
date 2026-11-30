@@ -1,0 +1,15 @@
+node_modules/
+desktop/build-src/
+desktop/build/
+desktop/dist/
+mobile/www/
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/app/src/main/assets/public/
+.tiva-wlan-token
+mobile/android/local.properties
+mobile/android/build/
+*.apk
+hallmark-test/
+.hallmark/
+hallmark-full/

@@ -1,0 +1,14 @@
+{
+  "name": "tiva-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TIVA als installierbare App: Windows-Desktop (Electron) + Android (Capacitor)",
+  "scripts": {
+    "server": "node server/tiva-wlan.cjs --desktop",
+    "desktop": "npm --prefix desktop start",
+    "build:desktop": "npm --prefix desktop run build",
+    "sync:android": "npm --prefix mobile run sync",
+    "build:android": "npm --prefix mobile run build",
+    "open:android": "npm --prefix mobile run open"
+  }
+}

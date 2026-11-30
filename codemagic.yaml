@@ -1,0 +1,51 @@
+# Codemagic: baut die TIVA-iPhone-App auf einem Cloud-Mac und lädt sie zu TestFlight hoch.
+# Einrichtung siehe README.md, Abschnitt „iPhone-App (TestFlight)“.
+workflows:
+  ios-testflight:
+    name: TIVA iPhone → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # Name des App-Store-Connect-API-Schlüssels in Codemagic (Teams → Integrations)
+      app_store_connect: TIVA App Store Connect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: at.tiva.app
+      vars:
+        XCODE_PROJECT: mobile/ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        # Apple-ID der App aus App Store Connect (App-Informationen → „Apple-ID“, nur Ziffern)
+        APP_STORE_APPLE_ID: "0000000000"
+      node: 22
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+    scripts:
+      - name: Web-App ins iOS-Projekt übernehmen
+        script: |
+          cd mobile
+          npm ci
+          node ../scripts/sync-web.cjs mobile
+          npx cap sync ios
+      - name: Code-Signing einrichten
+        script: |
+          xcode-project use-profiles
+      - name: Build-Nummer erhöhen
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          NEXT=$((LATEST + 1))
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT;/g" "$XCODE_PROJECT/project.pbxproj"
+          echo "Build-Nummer: $NEXT"
+      - name: iPhone-App bauen
+        script: |
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
