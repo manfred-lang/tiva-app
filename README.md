@@ -40,11 +40,42 @@ mit **Zulassen** bestätigen, sonst erreicht das Handy den PC nicht.
    Die PC-Adresse merkt sich die App.
 
 Danach gleicht die App **automatisch** ab: beim Start und beim Zurückkehren in die App (höchstens alle
-5 Minuten) holt sie neue Daten vom PC, ohne neuen Code. Ist der PC aus oder nicht im selben WLAN, zeigt
+5 Minuten) holt sie neue Daten vom PC, ohne neuen Code. Dazu gehört auch der Bearbeitungsstand am PC
+(geprüfte Aufmaße, korrigierte Abschottungsarten, Freigabe und Versand der Archivprojekte); der PC legt
+ihn bei jeder Änderung in `TIVA-Stand.json` im Datenordner ab. Der PC (Büro) ist dabei maßgeblich. Ist der PC aus oder nicht im selben WLAN, zeigt
 sie den gespeicherten Stand („PC nicht erreichbar“). Ein neuer Code ist nur nötig, wenn sich die
 PC-Adresse ändert oder der Archivschlüssel am PC neu angelegt wurde.
 
 Alternativ geht wie bisher auch der Browser am Handy: WLAN-Adresse aus dem Fenstertitel öffnen.
+
+## iPhone-App (TestFlight, gebaut mit Codemagic)
+
+Das iOS-Projekt liegt in `mobile/ios` (Capacitor, Swift Package Manager). Gebaut wird auf einem
+Cloud-Mac bei Codemagic nach `codemagic.yaml`; jeder Build lädt eine neue Version zu TestFlight.
+
+Einmalig einrichten:
+1. **GitHub:** privates Repository anlegen, dieses Projekt hochladen (`git push`).
+2. **App Store Connect** (appstoreconnect.apple.com):
+   - *Apps → +  → Neue App*: Plattform iOS, Name „TIVA“, Sprache Deutsch, Bundle-ID `at.tiva.app`
+     (vorher unter developer.apple.com → Identifiers registrieren), SKU z. B. `tiva`.
+   - Die **Apple-ID** der App (Ziffern, unter App-Informationen) in `codemagic.yaml` bei
+     `APP_STORE_APPLE_ID` eintragen.
+   - *Benutzer und Zugriff → Integrationen → App Store Connect API*: Schlüssel mit Rolle
+     „App Manager“ anlegen, `.p8`-Datei herunterladen, Issuer-ID und Key-ID notieren.
+3. **Codemagic** (codemagic.io, mit GitHub anmelden):
+   - Repository hinzufügen.
+   - *Settings → Integrations → Developer Portal*: API-Schlüssel hochladen, Name genau
+     `TIVA App Store Connect`.
+   - *Settings → Code signing identities → iOS certificates*: „Generate certificate“ (Apple Distribution).
+   - Bei Apple (developer.apple.com → Profiles) ein Profil „App Store Connect“ für `at.tiva.app` mit
+     diesem Zertifikat anlegen, dann in Codemagic unter *iOS provisioning profiles → Fetch profiles* holen.
+   - Build starten (Applications → tiva-app → *Start new build*, Workflow „TIVA iPhone → TestFlight“).
+     Ein Push startet nicht automatisch, solange in GitHub kein Codemagic-Webhook eingerichtet ist.
+4. **TestFlight:** in App Store Connect unter TestFlight interne Tester (bis 100) hinzufügen.
+   Mitarbeiter installieren die App „TestFlight“ und nehmen die Einladung an.
+
+Am iPhone fragt TIVA beim ersten Verbinden, ob es Geräte im lokalen Netzwerk suchen darf – mit
+**Erlauben** bestätigen, sonst erreicht die App den PC nicht.
 
 ## iPhone: als App auf den Home-Bildschirm
 

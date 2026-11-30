@@ -91,7 +91,104 @@ function save(next, message) {
   if (dialog.open) dialog.close();
   render();
   announce(message);
+  publishStand();
   return true;
+}
+
+// PC → Handy: Bearbeitungsstand der Archivprojekte (Prüfung, Korrekturen, Freigabe, Versand).
+// Zugeordnet wird über Projektkürzel und Positionsnummer, weil das Handy eigene IDs vergibt.
+const entryStates = new Set(["pending", "checked"]);
+const documentStates = new Set(["draft", "released", "sent"]);
+function standSnapshot(source) {
+  return {
+    format: "tiva-stand-v1",
+    projects: source.projects.flatMap(project => {
+      const doc = source.documents.find(item => item.projectId === project.id && item.status === "archived");
+      if (!doc) return [];
+      const entries = Object.fromEntries(source.entries
+        .filter(entry => entry.projectId === project.id && entry.status === "archived" && entry.position)
+        .map(entry => [entry.position, {
+          workflowStatus: entry.workflowStatus ?? null,
+          systemType: entry.systemType,
+          originalSystemType: entry.originalSystemType ?? null
+        }]));
+      return [{
+        code: project.code, status: project.status, name: project.name, place: project.place, customer: project.customer ?? "",
+        document: { workflowStatus: doc.workflowStatus ?? null, recipient: doc.recipient ?? null },
+        entries
+      }];
+    })
+  };
+}
+
+let standPush = Promise.resolve();
+function publishStand() {
+  if (!desktopPage) return;
+  const body = JSON.stringify(standSnapshot(data));
+  standPush = standPush
+    .then(() => fetch("/wlan-stand", { method: "POST", headers: { "Content-Type": "application/json" }, body, cache: "no-store", redirect: "error" }))
+    .catch(() => {});
+}
+
+async function fetchStand(token) {
+  try {
+    const response = await fetch(wlanBase + "/wlan-stand.json", {
+      headers: { Authorization: (/^[0-9]{8}$/.test(token) ? "Pairing " : "Bearer ") + token },
+      cache: "no-store",
+      redirect: "error",
+      ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {})
+    });
+    return response.status === 200 ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// Übernimmt den PC-Stand in `next`. Ergebnis: true, wenn sich etwas geändert hat.
+function applyStand(next, stand) {
+  if (stand?.format !== "tiva-stand-v1" || !Array.isArray(stand.projects)) return false;
+  let changed = false;
+  const text = value => typeof value === "string" && value.length <= 250;
+  const assign = (target, key, value) => {
+    if (value === null) {
+      if (key in target) {
+        delete target[key];
+        changed = true;
+      }
+    } else if (target[key] !== value) {
+      target[key] = value;
+      changed = true;
+    }
+  };
+  for (const incoming of stand.projects) {
+    if (!text(incoming?.code)) continue;
+    const project = next.projects.find(item => item.code.toLowerCase() === incoming.code.toLowerCase());
+    if (!project) continue;
+    if (states.includes(incoming.status)) assign(project, "status", incoming.status);
+    for (const key of ["name", "place", "customer"]) if (text(incoming[key]) && (incoming[key] || key === "customer")) assign(project, key, incoming[key]);
+    for (const entry of next.entries) {
+      if (entry.projectId !== project.id || entry.status !== "archived") continue;
+      const state = incoming.entries?.[entry.position];
+      if (!state) continue;
+      if (state.workflowStatus === null || entryStates.has(state.workflowStatus)) assign(entry, "workflowStatus", state.workflowStatus);
+      if (text(state.systemType) && state.systemType.trim()) assign(entry, "systemType", state.systemType);
+      if (state.originalSystemType === null || text(state.originalSystemType)) assign(entry, "originalSystemType", state.originalSystemType);
+    }
+    const doc = next.documents.find(item => item.projectId === project.id && item.status === "archived");
+    const docState = incoming.document;
+    if (!doc || !docState) continue;
+    if (docState.workflowStatus === null || documentStates.has(docState.workflowStatus)) assign(doc, "workflowStatus", docState.workflowStatus);
+    if (docState.recipient === null || text(docState.recipient)) assign(doc, "recipient", docState.recipient);
+    const released = ["released", "sent"].includes(doc.workflowStatus);
+    if (released && !doc.projectSnapshot) {
+      doc.projectSnapshot = structuredClone(project);
+      changed = true;
+    } else if (!released && doc.projectSnapshot) {
+      delete doc.projectSnapshot;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 function announce(message) {
@@ -673,6 +770,12 @@ async function loadWlanArchive(token, { restoreMissing = false, silent = false }
         delete doc.projectSnapshot;
       }
     }
+    if (!restoreMissing) {
+      // Bearbeitungsstand vom PC übernehmen (z. B. bereits geprüfte Aufmaße).
+      const standToken = deviceToken && /^[a-f0-9]{48}$/.test(deviceToken) ? deviceToken : token;
+      if (applyStand(next, await fetchStand(standToken))) changed = true;
+      if (!dialogActive()) return;
+    }
     if (silent && !changed) {
       announce("Mit dem PC abgeglichen · alles aktuell.");
       return;
@@ -1226,6 +1329,8 @@ if (wlanArchiveToken && /^[a-f0-9]{48}$/.test(wlanArchiveToken)) {
 } else if (desktopPage && !data.projects.length) {
   restoreDesktopArchive();
 }
+// PC: aktuellen Stand gleich beim Start fürs Handy bereitstellen.
+publishStand();
 
 // Handy-App: beim Start und beim Zurückkehren in die App automatisch mit dem PC abgleichen.
 let lastPcSync = 0;

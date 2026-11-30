@@ -76,6 +76,10 @@ function start({ webDir, dataDir, desktop = true, host, wlanAdapter = "WLAN", on
   const archive = archiveToken && fs.existsSync(archiveFile) ? fs.readFileSync(archiveFile) : null;
   const compressedArchive = archive && gzipSync(archive);
   const expectedToken = Buffer.from("Bearer " + (archiveToken ?? ""));
+  // Bearbeitungsstand der Archivprojekte am PC (Prüfung, Freigabe, Versand) – das Handy übernimmt ihn beim Abgleich.
+  const standFile = path.join(dataDir, "TIVA-Stand.json");
+  let stand = desktop && fs.existsSync(standFile) ? fs.readFileSync(standFile) : null;
+  const standLimit = 2_000_000;
   let pairing;
   const servers = new Set();
 
@@ -139,6 +143,45 @@ function start({ webDir, dataDir, desktop = true, host, wlanAdapter = "WLAN", on
         }).end(JSON.stringify({ code }));
         return;
       }
+      if (route === "/wlan-stand") {
+        // Nur die Desktop-App am PC selbst darf ihren Stand ablegen.
+        const pcHost = `127.0.0.1:${port}`;
+        if (!desktop || address !== "127.0.0.1" || request.headers.host !== pcHost ||
+            request.method !== "POST" || request.headers.origin !== `http://${pcHost}`) {
+          response.writeHead(404, { "Cache-Control": "no-store" }).end();
+          return;
+        }
+        const chunks = [];
+        let size = 0;
+        request.on("data", chunk => {
+          size += chunk.length;
+          if (size > standLimit) {
+            response.writeHead(413, { "Cache-Control": "no-store" }).end();
+            request.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        request.on("end", () => {
+          if (size > standLimit) return;
+          let parsed;
+          try {
+            parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          } catch {
+            parsed = null;
+          }
+          if (parsed?.format !== "tiva-stand-v1" || !Array.isArray(parsed.projects)) {
+            response.writeHead(400, { "Cache-Control": "no-store" }).end();
+            return;
+          }
+          stand = Buffer.from(JSON.stringify(parsed));
+          fs.writeFile(standFile, stand, error => {
+            if (error) process.stderr.write(`TIVA Stand: ${error.code}\n`);
+          });
+          response.writeHead(204, { "Cache-Control": "no-store" }).end();
+        });
+        return;
+      }
       if (request.method !== "GET" && request.method !== "HEAD") {
         response.writeHead(405, { Allow: "GET, HEAD" }).end();
         return;
@@ -171,6 +214,25 @@ function start({ webDir, dataDir, desktop = true, host, wlanAdapter = "WLAN", on
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff"
         }).end(request.method === "HEAD" ? undefined : payload);
+        return;
+      }
+      if (route === "/wlan-stand.json") {
+        const authorized = archive && request.headers.host === `${address}:${port}` &&
+          authorizeArchive(request.headers.authorization);
+        if (!authorized) {
+          response.writeHead(404, { "Cache-Control": "no-store" }).end();
+          return;
+        }
+        if (!stand) {
+          response.writeHead(204, { "Cache-Control": "no-store" }).end();
+          return;
+        }
+        response.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": stand.length,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff"
+        }).end(request.method === "HEAD" ? undefined : stand);
         return;
       }
       const asset = assets.get(route);
