@@ -1455,15 +1455,35 @@ async function openPdfNative(file, name) {
     FileOpener: Capacitor.registerPlugin("FileOpener")
   };
   const { Filesystem, FileOpener } = nativePlugins;
-  const base64 = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-  const fileName = (String(name || "Dokument").replace(/[^\p{L}\p{N} ._-]+/gu, "_").replace(/\.pdf$/i, "") || "Dokument") + ".pdf";
-  const { uri } = await Filesystem.writeFile({ path: "pdf/" + fileName, data: base64, directory: "CACHE", recursive: true });
+  // Nur einfache Zeichen im Dateinamen (Android-FileProvider, iOS-Vorschau).
+  const fileName = (String(name || "Dokument").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/\.pdf$/i, "") || "Dokument") + ".pdf";
+  const path = "pdf/" + fileName;
+  try {
+    await Filesystem.deleteFile({ path, directory: "CACHE" });
+  } catch {
+    // Datei gab es noch nicht.
+  }
+  // Große PDFs stückweise schreiben – ein einziger riesiger Base64-Text kann die App-Brücke überlasten.
+  const chunk = 3 * 256 * 1024; // durch 3 teilbar: jedes Stück ergibt gültiges Base64 ohne Auffüllzeichen in der Mitte
+  let uri;
+  for (let offset = 0; offset < file.size || offset === 0; offset += chunk) {
+    const data = await blobToBase64(file.slice(offset, offset + chunk));
+    if (offset === 0) ({ uri } = await Filesystem.writeFile({ path, data, directory: "CACHE", recursive: true }));
+    else await Filesystem.appendFile({ path, data, directory: "CACHE" });
+    if (file.size === 0) break;
+  }
   await FileOpener.open({ filePath: uri, contentType: "application/pdf", openWithDefault: true });
+}
+
+function pdfErrorMessage(error) {
+  const text = String(error?.message ?? error ?? "");
+  if (error?.code === "UNIMPLEMENTED" || /not implemented|UNIMPLEMENTED/i.test(text)) {
+    return "Diese App-Version kann PDFs noch nicht öffnen. Bitte TIVA am Handy aktualisieren.";
+  }
+  if (text === "PDF fehlt") return "Die PDF ist auf diesem Gerät nicht gespeichert. Bitte TIVA mit dem PC abgleichen (App neu öffnen).";
+  if (/Activity not found/i.test(text)) return "Auf dem Handy ist kein Programm zum Anzeigen von PDFs installiert.";
+  return "Die PDF konnte nicht geöffnet werden" + (text ? ": " + text : ".");
 }
 
 async function downloadArchivePdf(reference) {
@@ -1482,8 +1502,8 @@ async function downloadArchivePdf(reference) {
     link.download = reference.name;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch {
-    announce("Die Referenz-PDF konnte nicht geladen werden.");
+  } catch (error) {
+    announce(pdfErrorMessage(error));
   }
 }
 
