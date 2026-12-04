@@ -8,6 +8,11 @@
 @import url("./base.css");
 
 :root {
+  /* Abstand zu Status- und Navigationsleiste: Browser liefern env(), die Android-App (Capacitor) --safe-area-inset-*. */
+  --inset-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
+  --inset-left: max(env(safe-area-inset-left), var(--safe-area-inset-left, 0px));
+  --inset-right: max(env(safe-area-inset-right), var(--safe-area-inset-right, 0px));
   color-scheme: dark;
   font-synthesis: none;
   /* TIVA brand tokens, read from the prototype's stylesheet and logo */
@@ -69,7 +74,7 @@ button:active, .button:active { transform: translateY(1px); }
 
 /* Shell */
 .layout { min-height: 100dvh; }
-.topbar { min-height: 64px; background: var(--color-chrome); border-bottom: var(--rule-hair) solid var(--color-rule); display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-xs) clamp(var(--space-md), 3vw, var(--space-xl)); }
+.topbar { min-height: calc(64px + var(--inset-top)); background: var(--color-chrome); border-bottom: var(--rule-hair) solid var(--color-rule); display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: calc(var(--space-xs) + var(--inset-top)) max(clamp(var(--space-md), 3vw, var(--space-xl)), var(--inset-right)) var(--space-xs) max(clamp(var(--space-md), 3vw, var(--space-xl)), var(--inset-left)); }
 .breadcrumb { color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .breadcrumb strong { color: var(--color-ink); font-weight: 600; }
 .demo-status { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); display: flex; align-items: center; }
@@ -77,7 +82,7 @@ button:active, .button:active { transform: translateY(1px); }
 .role-picker { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
 .role-picker select { border: var(--rule-hair) solid var(--color-control-line); border-radius: var(--radius-control); background-color: var(--color-control); color: var(--color-ink); min-height: 40px; padding: var(--space-xs) var(--space-sm); font-weight: 600; }
 
-#navigation { position: fixed; z-index: var(--z-sticky-nav); inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 156px)); justify-content: center; align-items: center; gap: var(--space-2xs); min-height: calc(var(--nav-height) + env(safe-area-inset-bottom)); padding: var(--space-xs) max(var(--space-sm), env(safe-area-inset-right)) calc(var(--space-xs) + env(safe-area-inset-bottom)) max(var(--space-sm), env(safe-area-inset-left)); background: var(--color-chrome); border-top: var(--rule-hair) solid var(--color-rule); }
+#navigation { position: fixed; z-index: var(--z-sticky-nav); inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 156px)); justify-content: center; align-items: center; gap: var(--space-2xs); min-height: calc(var(--nav-height) + var(--inset-bottom)); padding: var(--space-xs) max(var(--space-sm), var(--inset-right)) calc(var(--space-xs) + var(--inset-bottom)) max(var(--space-sm), var(--inset-left)); background: var(--color-chrome); border-top: var(--rule-hair) solid var(--color-rule); }
 .nav-button { display: flex; justify-content: center; align-items: center; gap: var(--space-xs); min-width: 0; min-height: 44px; padding: var(--space-2xs) var(--space-xs); background: transparent; color: var(--color-ink-2); border: var(--rule-hair) solid transparent; border-radius: var(--radius-control); font-weight: 600; text-align: center; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
 .nav-button:hover { background: var(--color-chrome-hover); color: var(--color-ink); }
 .nav-button:active { background: var(--color-control-hover); }
@@ -85,7 +90,7 @@ button:active, .button:active { transform: translateY(1px); }
 .nav-icon { width: 18px; text-align: center; font-size: var(--text-md); }
 .nav-button[aria-current="page"] .nav-icon { color: var(--color-signal); }
 
-main { width: min(100%, 1400px); margin: auto; padding: var(--space-lg) clamp(var(--space-md), 3vw, var(--space-xl)) calc(var(--space-xl) + var(--nav-height) + env(safe-area-inset-bottom)); }
+main { width: min(100%, 1400px); margin: auto; padding: var(--space-lg) clamp(var(--space-md), 3vw, var(--space-xl)) calc(var(--space-xl) + var(--nav-height) + var(--inset-bottom)); }
 
 /* Type: the fixed app scale, 1.2 */
 h1, h2, h3 { letter-spacing: -0.015em; max-width: none; }
@@ -206,7 +211,7 @@ dialog::backdrop { background: color-mix(in oklab, var(--color-scrim) 75%, trans
 .document li { margin-bottom: var(--space-xs); }
 
 /* Toast */
-#notice { position: fixed; z-index: var(--z-toast); max-width: calc(100% - var(--space-lg)); bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-sm)); right: var(--space-md); background: var(--color-paper-3); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); }
+#notice { position: fixed; z-index: var(--z-toast); max-width: calc(100% - var(--space-lg)); bottom: calc(var(--nav-height) + var(--inset-bottom) + var(--space-sm)); right: var(--space-md); background: var(--color-paper-3); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); }
 #notice:empty { display: none; }
 
 @media (max-width: 860px) {
@@ -216,7 +221,7 @@ dialog::backdrop { background: color-mix(in oklab, var(--color-scrim) 75%, trans
   .demo-status { display: none; }
   #navigation { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nav-button { display: grid; justify-items: center; align-content: center; gap: var(--space-3xs); padding: var(--space-2xs) var(--space-3xs); font-size: var(--text-xs); }
-  .topbar { min-height: 56px; padding-block: var(--space-2xs); }
+  .topbar { min-height: calc(56px + var(--inset-top)); padding-top: calc(var(--space-2xs) + var(--inset-top)); padding-bottom: var(--space-2xs); }
   .role-picker > span { display: none; }
   main { padding-top: var(--space-md); }
   .intro, .item { align-items: stretch; flex-direction: column; }
