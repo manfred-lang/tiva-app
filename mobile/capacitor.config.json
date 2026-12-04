@@ -8,6 +8,9 @@
   "plugins": {
     "CapacitorHttp": {
       "enabled": true
+    },
+    "SystemBars": {
+      "style": "DARK"
     }
   }
 }
