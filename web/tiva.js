@@ -1450,10 +1450,14 @@ document.addEventListener("click", event => {
 // PDF-Betrachter des Handys geöffnet (iPhone: Vorschau mit Teilen/Sichern, Android: PDF-App).
 let nativePlugins;
 async function openPdfNative(file, name) {
-  nativePlugins ??= {
-    Filesystem: Capacitor.registerPlugin("Filesystem"),
-    FileOpener: Capacitor.registerPlugin("FileOpener")
-  };
+  // Ohne @capacitor/core-Bundle gibt es kein Capacitor.registerPlugin – die nativen Plugins
+  // stellt die App-Brücke direkt unter Capacitor.Plugins bereit.
+  const plugin = name => Capacitor.Plugins?.[name] ?? Capacitor.registerPlugin?.(name);
+  nativePlugins ??= { Filesystem: plugin("Filesystem"), FileOpener: plugin("FileOpener") };
+  if (!nativePlugins.Filesystem || !nativePlugins.FileOpener) {
+    nativePlugins = undefined;
+    throw Object.assign(new Error("PDF-Plugins fehlen"), { code: "UNIMPLEMENTED" });
+  }
   const { Filesystem, FileOpener } = nativePlugins;
   // Nur einfache Zeichen im Dateinamen (Android-FileProvider, iOS-Vorschau).
   const fileName = (String(name || "Dokument").normalize("NFD").replace(/[̀-ͯ]/g, "")
